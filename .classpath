@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<classpath>
+	<classpathentry kind="src" path="app/src/main/java"/>
+	<classpathentry kind="src" path="build/gen"/>
+	<classpathentry kind="lib" path="/data/data/com.termux/files/usr/share/java/android.jar"/>
+	<classpathentry kind="lib" path="android.jar"/>
+	<classpathentry kind="output" path="build/classes"/>
+</classpath>

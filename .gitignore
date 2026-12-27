@@ -1,0 +1,55 @@
+# ==========================================
+# Android - Build artifacts
+# ==========================================
+
+# Diretório de compilação
+/build/
+
+# APKs gerados
+*.apk
+*.ap_
+
+# DEX compilado
+*.dex
+
+# Classes Java compiladas
+*.class
+
+# Arquivos intermediários
+*.idsig
+
+# Arquivos temporários de compilação
+*.tmp
+*.temp
+
+# ==========================================
+# Android - Signing keys
+# ==========================================
+
+# Keystores locais
+*.keystore
+*.jks
+
+# ==========================================
+# Java
+# ==========================================
+
+*.log
+hs_err_pid*
+
+# ==========================================
+# Termux / Linux / Windows
+# ==========================================
+
+.DS_Store
+Thumbs.db
+desktop.ini
+*~
+
+# ==========================================
+# Backups
+# ==========================================
+
+*.bak
+*.swp
+*.swo
