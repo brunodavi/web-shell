@@ -1,5 +1,5 @@
 #!/data/data/com.termux/files/usr/bin/bash
-# Build the APK without Gradle: aapt2 -> javac -> d8 -> apksigner.
+# Build web-shell.apk without Gradle: aapt2 -> javac -> d8 -> apksigner.
 # Termux packages: pkg install openjdk-17 ecj aapt2 apksigner d8 zip
 # (zipalign is optional and not in the Termux repo; used only if present.)
 set -eu
@@ -55,6 +55,7 @@ aapt2 link \
     -o "$BUILD/resources.apk" \
     -I "$FRAMEWORK_RES" \
     --manifest app/src/main/AndroidManifest.xml \
+    -A app/src/main/assets \
     --java "$BUILD/gen" \
     --min-sdk-version 26 \
     --target-sdk-version 34
@@ -84,7 +85,7 @@ if [ ! -f "$KEYSTORE" ]; then
         -dname "CN=Android Debug,O=Android,C=US" >/dev/null
 fi
 apksigner sign --ks "$KEYSTORE" --ks-pass pass:android --key-pass pass:android \
-    --out shell.apk "$TO_SIGN"
-apksigner verify shell.apk
-echo "Built shell.apk ($(wc -c < shell.apk) bytes)"
-echo "Install: cp shell.apk /sdcard/Download/  then tap it in a file manager"
+    --out web-shell.apk "$TO_SIGN"
+apksigner verify web-shell.apk
+echo "Built web-shell.apk ($(wc -c < web-shell.apk) bytes)"
+echo "Install: cp web-shell.apk /sdcard/Download/  then tap it in a file manager"

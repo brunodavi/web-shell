@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Web Shell</title>
+<style>
+  body { font-family: sans-serif; margin: 1rem; background: #111; color: #eee; }
+  button { display: block; width: 100%; margin: 0.5rem 0; padding: 0.8rem;
+           font-size: 1rem; border: 0; border-radius: 0.5rem;
+           background: #2a2a2a; color: #eee; }
+  button:active { background: #3a3a3a; }
+  input { width: 100%; box-sizing: border-box; padding: 0.8rem; font-size: 1rem;
+          border: 1px solid #444; border-radius: 0.5rem;
+          background: #1a1a1a; color: #eee; }
+  pre { white-space: pre-wrap; word-break: break-all; background: #1a1a1a;
+        padding: 0.8rem; border-radius: 0.5rem; min-height: 4rem; }
+  small { color: #999; }
+</style>
+</head>
+<body>
+<h1>Web Shell</h1>
+<p><small id="dir"></small></p>
+
+<button id="toast">Toast</button>
+<button id="openUrl">Open example.com (normal intent)</button>
+<button id="pickFile">Pick a file (intent with result)</button>
+
+<input id="videoUrl" type="url" placeholder="Video URL for the player test">
+<button id="playVideo">Play video and get position back</button>
+
+<pre id="out">Results show up here.</pre>
+
+<script src="webshell.js"></script>
+<script>
+  const out = document.getElementById("out");
+  const show = (label, value) => {
+    out.textContent = label + "\n" + JSON.stringify(value, null, 2);
+  };
+  const fail = (label) => (e) => show(label + " failed", String(e && e.message || e));
+
+  document.getElementById("dir").textContent =
+    "Edit this page in: " + WebShell.sharedDir + "/index.html";
+
+  document.getElementById("toast").onclick = () => WebShell.toast("Hello from JS");
+
+  document.getElementById("openUrl").onclick = () =>
+    WebShell.startActivity({
+      action: "android.intent.action.VIEW",
+      data: "https://example.com"
+    }).then(() => show("opened", "example.com"), fail("openUrl"));
+
+  document.getElementById("pickFile").onclick = () =>
+    WebShell.startActivityForResult({
+      action: "android.intent.action.OPEN_DOCUMENT",
+      type: "*/*",
+      categories: ["android.intent.category.OPENABLE"]
+    }).then((r) => show("picked", r), fail("pickFile"));
+
+  document.getElementById("playVideo").onclick = () => {
+    const url = document.getElementById("videoUrl").value.trim();
+    if (!url) return WebShell.toast("Paste a video URL first");
+    WebShell.startActivityForResult({
+      action: "android.intent.action.VIEW",
+      data: url,
+      type: "video/*",
+      extras: { title: "Web Shell test", position: 0, return_result: true }
+    }).then((r) => show("player result", r), fail("playVideo"));
+  };
+</script>
+</body>
+</html>

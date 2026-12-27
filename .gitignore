@@ -2,23 +2,23 @@
 # Android - Build artifacts
 # ==========================================
 
-# Diretório de compilação
+# Build directory
 /build/
 
-# APKs gerados
+# Generated APKs
 *.apk
 *.ap_
 
-# DEX compilado
+# Compiled DEX
 *.dex
 
-# Classes Java compiladas
+# Compiled Java classes
 *.class
 
-# Arquivos intermediários
+# Intermediate files
 *.idsig
 
-# Arquivos temporários de compilação
+# Temporary build files
 *.tmp
 *.temp
 
@@ -26,7 +26,7 @@
 # Android - Signing keys
 # ==========================================
 
-# Keystores locais
+# Local keystores
 *.keystore
 *.jks
 
@@ -53,3 +53,6 @@ desktop.ini
 *.bak
 *.swp
 *.swo
+
+# Local compile stub, if dropped in the project root
+/android.jar
