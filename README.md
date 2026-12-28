@@ -87,6 +87,7 @@ All fields are optional and named after the Android `Intent` API:
 | `categories` | array of category strings                                      |
 | `flags`      | array of flag names (`"GRANT_READ_URI_PERMISSION"`, `"NEW_TASK"`, ...) or numbers |
 | `chooser`    | title string; wraps the intent in a chooser dialog             |
+| `clipData`   | array of URI strings put in the intent's `ClipData`           |
 | `extras`     | object converted to a `Bundle` (below)                         |
 
 Extras types are inferred from the JSON value: string, boolean,
@@ -96,8 +97,14 @@ homogeneous array → typed Java array, nested object → nested
 `Bundle`. To force a type, wrap the value:
 `{ position: { $type: "long", value: 123 } }`. Supported `$type`
 values: `int`, `long`, `double`, `float`, `boolean`, `string`,
-`uri`, `stringArray`, `intArray`, `longArray`, `doubleArray`,
+`uri`, `uriArray`, `uriList`, `stringArray`, `intArray`, `longArray`, `doubleArray`,
 `booleanArray`.
+
+To hand a player a playlist of `content://` URIs, put every URI in
+`clipData` and add the `GRANT_READ_URI_PERMISSION` flag: the flag
+alone only grants the `data` URI, while `ClipData` URIs are granted
+too. The list itself usually goes in an extra, e.g.
+`video_list: { $type: "uriArray", value: [...] }`.
 
 ### Results and errors
 

@@ -1,5 +1,6 @@
 package com.webshell;
 
+import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
@@ -81,6 +82,16 @@ final class IntentCodec {
                     intent.addFlags(flagByName(String.valueOf(flag)));
                 }
             }
+        }
+
+        JSONArray clipData = spec.optJSONArray("clipData");
+        if (clipData != null && clipData.length() > 0) {
+            ClipData clip = ClipData.newRawUri(
+                    "web-shell", Uri.parse(clipData.getString(0)));
+            for (int i = 1; i < clipData.length(); i++) {
+                clip.addItem(new ClipData.Item(Uri.parse(clipData.getString(i))));
+            }
+            intent.setClipData(clip);
         }
 
         JSONObject extras = spec.optJSONObject("extras");
@@ -165,6 +176,20 @@ final class IntentCodec {
             bundle.putString(key, String.valueOf(value));
         } else if ("uri".equals(type)) {
             bundle.putParcelable(key, Uri.parse(String.valueOf(value)));
+        } else if ("uriArray".equals(type)) {
+            JSONArray array = (JSONArray) value;
+            Uri[] uris = new Uri[array.length()];
+            for (int i = 0; i < array.length(); i++) {
+                uris[i] = Uri.parse(array.getString(i));
+            }
+            bundle.putParcelableArray(key, uris);
+        } else if ("uriList".equals(type)) {
+            JSONArray array = (JSONArray) value;
+            ArrayList<Uri> uris = new ArrayList<Uri>();
+            for (int i = 0; i < array.length(); i++) {
+                uris.add(Uri.parse(array.getString(i)));
+            }
+            bundle.putParcelableArrayList(key, uris);
         } else if ("stringArray".equals(type)) {
             bundle.putStringArray(key, toStringArray((JSONArray) value));
         } else if ("intArray".equals(type)) {

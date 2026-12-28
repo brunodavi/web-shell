@@ -5,67 +5,266 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Web Shell</title>
 <style>
-  body { font-family: sans-serif; margin: 1rem; background: #111; color: #eee; }
-  button { display: block; width: 100%; margin: 0.5rem 0; padding: 0.8rem;
-           font-size: 1rem; border: 0; border-radius: 0.5rem;
-           background: #2a2a2a; color: #eee; }
-  button:active { background: #3a3a3a; }
-  input { width: 100%; box-sizing: border-box; padding: 0.8rem; font-size: 1rem;
-          border: 1px solid #444; border-radius: 0.5rem;
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; max-width: 100%; overflow-x: hidden; }
+  body { font-family: sans-serif; background: #111; color: #eee;
+         padding: 1rem; line-height: 1.4; }
+  h1 { font-size: 1.4rem; margin: 0 0 0.25rem; }
+  h2 { font-size: 1.05rem; margin: 1.25rem 0 0.5rem; }
+  p { margin: 0.25rem 0 0.75rem; }
+  small { color: #999; overflow-wrap: anywhere; }
+  label { display: block; margin: 0.75rem 0 0.25rem; font-size: 0.9rem; color: #bbb; }
+  input { display: block; width: 100%; max-width: 100%; padding: 0.7rem;
+          font-size: 1rem; border: 1px solid #444; border-radius: 0.5rem;
           background: #1a1a1a; color: #eee; }
-  pre { white-space: pre-wrap; word-break: break-all; background: #1a1a1a;
-        padding: 0.8rem; border-radius: 0.5rem; min-height: 4rem; }
-  small { color: #999; }
+  .row { display: flex; gap: 0.5rem; }
+  .row > * { flex: 1 1 0; min-width: 0; }
+  button { display: block; width: 100%; max-width: 100%; margin: 0.5rem 0;
+           padding: 0.8rem; font-size: 1rem; border: 0; border-radius: 0.5rem;
+           background: #2a2a2a; color: #eee; overflow-wrap: anywhere; }
+  button:active { background: #3a3a3a; }
+  button:disabled { opacity: 0.45; }
+  .player { border: 1px solid #333; border-radius: 0.5rem;
+            padding: 0.75rem; margin: 0.5rem 0; }
+  .player button { margin: 0 0 0.4rem; background: #24507a; }
+  .player .pkg { font-size: 0.8rem; color: #8ab; overflow-wrap: anywhere; }
+  .player .expect { font-size: 0.85rem; color: #aaa; overflow-wrap: anywhere; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word;
+        max-width: 100%; background: #1a1a1a; padding: 0.8rem;
+        border-radius: 0.5rem; min-height: 4rem; font-size: 0.82rem; }
 </style>
 </head>
 <body>
 <h1>Web Shell</h1>
 <p><small id="dir"></small></p>
 
-<button id="toast">Toast</button>
-<button id="openUrl">Open example.com (normal intent)</button>
-<button id="pickFile">Pick a file (intent with result)</button>
+<h2>Player intent-result test</h2>
+<p><small>For each player: open it, watch a few seconds, seek a bit,
+then close it with Back. The result it returns is logged below.
+Repeat with “Start at” near the end to see what a completed
+playback returns. If a player goes to PiP/background instead of
+closing, the result only arrives when it really finishes.</small></p>
 
-<input id="videoUrl" type="url" placeholder="Video URL for the player test">
-<button id="playVideo">Play video and get position back</button>
+<label for="videoUrl">Video URL</label>
+<input id="videoUrl" type="url"
+       value="https://archive.org/download/Sintel/sintel-2048-stereo_512kb.mp4">
+<label for="videoTitle">Title extra</label>
+<input id="videoTitle" type="text" value="Web Shell player test">
+<label for="startAt">Start at (seconds, sent as position extra)</label>
+<div class="row">
+  <input id="startAt" type="number" min="0" step="1" value="0">
+  <button id="startZero" type="button">0s</button>
+  <button id="startNearEnd" type="button">875s (near end)</button>
+</div>
 
-<pre id="out">Results show up here.</pre>
+<div id="players"></div>
+
+<h2>Result log</h2>
+<div class="row">
+  <button id="copyLog" type="button">Copy log</button>
+  <button id="clearLog" type="button">Clear log</button>
+</div>
+<pre id="out">No results yet.</pre>
+
+<h2>Bridge sanity</h2>
+<button id="toast" type="button">Toast</button>
+<button id="pickFile" type="button">Pick a file (intent with result)</button>
 
 <script src="webshell.js"></script>
 <script>
-  const out = document.getElementById("out");
-  const show = (label, value) => {
-    out.textContent = label + "\n" + JSON.stringify(value, null, 2);
-  };
-  const fail = (label) => (e) => show(label + " failed", String(e && e.message || e));
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const out = $("out");
+  let logText = "";
 
-  document.getElementById("dir").textContent =
+  $("dir").textContent =
     "Edit this page in: " + WebShell.sharedDir + "/index.html";
 
-  document.getElementById("toast").onclick = () => WebShell.toast("Hello from JS");
+  // Restore last used inputs.
+  for (const id of ["videoUrl", "videoTitle", "startAt"]) {
+    const saved = localStorage.getItem("webshell." + id);
+    if (saved !== null) $(id).value = saved;
+    $(id).addEventListener("change", () =>
+      localStorage.setItem("webshell." + id, $(id).value));
+  }
+  $("startZero").onclick = () => { $("startAt").value = 0; };
+  $("startNearEnd").onclick = () => { $("startAt").value = 875; };
 
-  document.getElementById("openUrl").onclick = () =>
-    WebShell.startActivity({
-      action: "android.intent.action.VIEW",
-      data: "https://example.com"
-    }).then(() => show("opened", "example.com"), fail("openUrl"));
+  function log(entry) {
+    logText = entry + "\n\n" + logText;
+    out.textContent = logText;
+  }
+  $("clearLog").onclick = () => { logText = ""; out.textContent = "No results yet."; };
+  $("copyLog").onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(logText || out.textContent);
+      WebShell.toast("Log copied");
+    } catch (e) {
+      WebShell.toast("Copy failed: " + e.message);
+    }
+  };
 
-  document.getElementById("pickFile").onclick = () =>
-    WebShell.startActivityForResult({
-      action: "android.intent.action.OPEN_DOCUMENT",
-      type: "*/*",
-      categories: ["android.intent.category.OPENABLE"]
-    }).then((r) => show("picked", r), fail("pickFile"));
+  const fmtMs = (ms) =>
+    ms === undefined || ms === null ? "?" :
+    (ms / 1000).toFixed(1) + "s (" + ms + " ms)";
 
-  document.getElementById("playVideo").onclick = () => {
-    const url = document.getElementById("videoUrl").value.trim();
-    if (!url) return WebShell.toast("Paste a video URL first");
-    WebShell.startActivityForResult({
-      action: "android.intent.action.VIEW",
-      data: url,
-      type: "video/*",
-      extras: { title: "Web Shell test", position: 0, return_result: true }
-    }).then((r) => show("player result", r), fail("playVideo"));
+  // Normalize the different result dialects into one reading.
+  function interpret(r) {
+    const ex = r.extras || {};
+    const position = ex.position !== undefined ? ex.position : ex.extra_position;
+    const duration = ex.duration !== undefined ? ex.duration : ex.extra_duration;
+    const parts = ["resultCode=" + r.resultCode];
+    if (ex.end_by) parts.push("end_by=" + ex.end_by);
+    if (position !== undefined) {
+      parts.push("position=" + fmtMs(position) + " / duration=" + fmtMs(duration));
+      if (duration > 0)
+        parts.push("(" + Math.round(position * 100 / duration) + "% watched)");
+    } else if (r.resultCode === -1) {
+      parts.push("no position returned (completed, or player does not report it)");
+    } else {
+      parts.push("no position returned");
+    }
+    if (ex.decode_mode !== undefined) parts.push("decode_mode=" + ex.decode_mode);
+    return parts.join("  ");
+  }
+
+  // Extras follow each player's documented intent API.
+  const PLAYERS = [
+    {
+      name: "MX Player Pro (package)",
+      pkg: "com.mxtech.videoplayer.pro",
+      expect: "MX API: needs return_result=true. Returns end_by " +
+        "(user/playback_completion), position+duration int ms " +
+        "(omitted on completion), decode_mode byte.",
+      intent: (base) => ({ ...base, package: "com.mxtech.videoplayer.pro",
+        extras: { title: base.title, position: base.positionMs,
+                  return_result: true,
+                  headers: ["User-Agent", "WebShellTest/1.0"] } })
+    },
+    {
+      name: "MX Player Pro (component)",
+      pkg: "com.mxtech.videoplayer.pro/com.mxtech.videoplayer.ActivityScreen",
+      expect: "Same as above, but addressed by component: MX docs say " +
+        "http/https results are only returned this way. Compare both.",
+      intent: (base) => ({ ...base,
+        component: "com.mxtech.videoplayer.pro/com.mxtech.videoplayer.ActivityScreen",
+        extras: { title: base.title, position: base.positionMs,
+                  return_result: true,
+                  headers: ["User-Agent", "WebShellTest/1.0"] } })
+    },
+    {
+      name: "Next Player",
+      pkg: "dev.anilbeesetti.nextplayer",
+      expect: "MX-compatible API (recent versions): return_result=true, " +
+        "returns end_by, position+duration int ms (omitted on " +
+        "completion), decode_mode byte; resultCode 1 = playback error.",
+      intent: (base) => ({ ...base, package: "dev.anilbeesetti.nextplayer",
+        extras: { title: base.title, position: base.positionMs,
+                  return_result: true,
+                  headers: ["User-Agent", "WebShellTest/1.0"] } })
+    },
+    {
+      name: "mpv-android",
+      pkg: "is.xyz.mpv",
+      expect: "Returns position+duration int ms only when interrupted; " +
+        "completed playback returns RESULT_OK with no position. " +
+        "RESULT_CANCELED = did not start / error. No end_by.",
+      intent: (base) => ({ ...base, package: "is.xyz.mpv",
+        extras: { title: base.title, position: base.positionMs } })
+    },
+    {
+      name: "mpvEx",
+      pkg: "app.marlboroadvance.mpvex",
+      expect: "Fork of mpvKt: always RESULT_OK on finish, returns " +
+        "position+duration int ms, no end_by. Accepts headers extra.",
+      intent: (base) => ({ ...base, package: "app.marlboroadvance.mpvex",
+        extras: { title: base.title, position: base.positionMs,
+                  headers: ["User-Agent", "WebShellTest/1.0"] } })
+    },
+    {
+      name: "mpvKt",
+      pkg: "live.mehiz.mpvkt",
+      expect: "Same pattern as mpvEx: always RESULT_OK on finish, " +
+        "position+duration int ms, no end_by. Accepts headers extra.",
+      intent: (base) => ({ ...base, package: "live.mehiz.mpvkt",
+        extras: { title: base.title, position: base.positionMs,
+                  headers: ["User-Agent", "WebShellTest/1.0"] } })
+    },
+    {
+      name: "VLC",
+      pkg: "org.videolan.vlc",
+      expect: "Different dialect: returns extra_position+extra_duration " +
+        "as long ms, no end_by; resultCodes 2-5 are VLC errors. " +
+        "Start position extra is a long.",
+      intent: (base) => ({ ...base, package: "org.videolan.vlc",
+        extras: { title: base.title,
+                  position: { $type: "long", value: base.positionMs },
+                  from_start: base.positionMs === 0 } })
+    }
+  ];
+
+  const playersBox = $("players");
+  for (const player of PLAYERS) {
+    const card = document.createElement("div");
+    card.className = "player";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = "Test " + player.name;
+    const pkg = document.createElement("div");
+    pkg.className = "pkg";
+    pkg.textContent = player.pkg;
+    const expect = document.createElement("div");
+    expect.className = "expect";
+    expect.textContent = "Expected: " + player.expect;
+    card.append(button, pkg, expect);
+    playersBox.append(card);
+
+    button.onclick = async () => {
+      const url = $("videoUrl").value.trim();
+      if (!url) return WebShell.toast("Paste a video URL first");
+      const startSec = Math.max(0, parseInt($("startAt").value, 10) || 0);
+      const base = {
+        action: "android.intent.action.VIEW",
+        data: url,
+        type: "video/*",
+        title: $("videoTitle").value,
+        positionMs: startSec * 1000
+      };
+      const spec = player.intent(base);
+      delete spec.title;
+      delete spec.positionMs;
+      button.disabled = true;
+      button.textContent = "Waiting for " + player.name + " to close…";
+      const t0 = Date.now();
+      try {
+        const r = await WebShell.startActivityForResult(spec);
+        log("[" + new Date().toLocaleTimeString() + "] " + player.name +
+            " (start " + startSec + "s, back after " +
+            Math.round((Date.now() - t0) / 1000) + "s)\n" +
+            interpret(r) + "\nraw: " + JSON.stringify(r));
+      } catch (e) {
+        log("[" + new Date().toLocaleTimeString() + "] " + player.name +
+            " FAILED to launch: " + e.message +
+            "\n(not installed, or component/package name differs)");
+      } finally {
+        button.disabled = false;
+        button.textContent = "Test " + player.name;
+      }
+    };
+  }
+
+  $("toast").onclick = () => WebShell.toast("Hello from JS");
+  $("pickFile").onclick = async () => {
+    try {
+      const r = await WebShell.startActivityForResult({
+        action: "android.intent.action.OPEN_DOCUMENT",
+        type: "*/*",
+        categories: ["android.intent.category.OPENABLE"]
+      });
+      log("pickFile: " + JSON.stringify(r));
+    } catch (e) {
+      log("pickFile FAILED: " + e.message);
+    }
   };
 </script>
 </body>
