@@ -181,6 +181,18 @@ public class MainActivity extends Activity {
         });
     }
 
+    /** Deliver a local-server request to WebShell._onRequest. */
+    void deliverRequest(final int id, final JSONObject request) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                String script = "window.WebShell&&WebShell._onRequest("
+                        + id + "," + request.toString() + ")";
+                webView.evaluateJavascript(script, null);
+            }
+        });
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);

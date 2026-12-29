@@ -22,8 +22,37 @@ public class JsBridge {
     private final SparseIntArray pendingResults = new SparseIntArray();
     private final AtomicInteger nextRequestCode = new AtomicInteger(1000);
 
-    JsBridge(MainActivity activity) {
+    private final LocalServer server;
+
+    JsBridge(final MainActivity activity) {
         this.activity = activity;
+        this.server = new LocalServer(new LocalServer.RequestSink() {
+            @Override
+            public void onRequest(int id, JSONObject request) {
+                activity.deliverRequest(id, request);
+            }
+        });
+    }
+
+    /** Starts the local server; returns its base URL. */
+    @JavascriptInterface
+    public String startServer() {
+        return server.start();
+    }
+
+    @JavascriptInterface
+    public void stopServer() {
+        server.stop();
+    }
+
+    /** Answers a local-server request; see LocalServer.respond. */
+    @JavascriptInterface
+    public void respond(int id, String specJson) {
+        try {
+            server.respond(id, new JSONObject(specJson));
+        } catch (JSONException e) {
+            server.respond(id, new JSONObject());
+        }
     }
 
     @JavascriptInterface
