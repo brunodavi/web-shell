@@ -13,6 +13,9 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.CookieHandler;
+import java.net.CookieManager;
+import java.net.CookiePolicy;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
@@ -36,6 +39,14 @@ public class JsBridge {
     private final AtomicInteger nextRequestCode = new AtomicInteger(1000);
 
     private final LocalServer server;
+
+    // Session cookies for native fetch, like a browser/OkHttp jar:
+    // sources behind CSRF/session flows (e.g. Livewire) need the
+    // cookie set by the first page on every following request.
+    static {
+        CookieHandler.setDefault(
+                new CookieManager(null, CookiePolicy.ACCEPT_ALL));
+    }
     private final ExecutorService fetchPool = Executors.newCachedThreadPool();
 
     JsBridge(final MainActivity activity) {
@@ -127,7 +138,7 @@ public class JsBridge {
                 : conn.getHeaderFields().entrySet()) {
             if (entry.getKey() != null && !entry.getValue().isEmpty()) {
                 outHeaders.put(entry.getKey().toLowerCase(),
-                        entry.getValue().get(0));
+                        String.join(", ", entry.getValue()));
             }
         }
         result.put("headers", outHeaders);
