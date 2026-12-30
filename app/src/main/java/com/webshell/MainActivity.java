@@ -6,6 +6,8 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.util.Log;
 import android.webkit.ConsoleMessage;
+import android.webkit.CookieManager;
+import android.webkit.WebStorage;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
@@ -158,6 +160,31 @@ public class MainActivity extends Activity {
 
     File sharedDir() {
         return sharedDir;
+    }
+
+    /** Drop WebView HTTP cache, history, cookies and web storage. */
+    void clearWebViewData() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                webView.clearCache(true);
+                webView.clearHistory();
+                webView.clearFormData();
+                CookieManager.getInstance().removeAllCookies(null);
+                CookieManager.getInstance().flush();
+                WebStorage.getInstance().deleteAllData();
+            }
+        });
+    }
+
+    /** Recreate the activity: fresh WebView, bridge and server. */
+    void restartApp() {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                recreate();
+            }
+        });
     }
 
     void reloadPage() {

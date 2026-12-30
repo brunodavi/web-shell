@@ -25,6 +25,8 @@
     },
     toast: function (message) { console.log("[toast]", message); },
       reload: function () { location.reload(); },
+      clearWebViewData: function () {},
+      restartApp: function () { location.reload(); },
       serve: unavailable,
       fetch: unavailable,
       sharedDir: ""
@@ -76,6 +78,16 @@
     },
     reload: function () {
       WebShellNative.reload();
+    },
+    // Drop WebView cache/history/cookies/storage and the native
+    // fetch cookie jar. Page storage (localStorage) is separate.
+    clearWebViewData: function () {
+      WebShellNative.clearWebViewData();
+    },
+    // Recreate the activity: fresh WebView, bridge and server,
+    // without removing the app from recents.
+    restartApp: function () {
+      WebShellNative.restartApp();
     },
     // e.g. "/storage/emulated/0/Android/media/com.webshell"
     sharedDir: WebShellNative.getSharedDir(),

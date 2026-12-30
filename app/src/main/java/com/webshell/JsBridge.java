@@ -186,6 +186,21 @@ public class JsBridge {
     }
 
     @JavascriptInterface
+    public void clearWebViewData() {
+        // Native fetch cookie jar too, so sessions reset fully.
+        CookieHandler handler = CookieHandler.getDefault();
+        if (handler instanceof CookieManager) {
+            ((CookieManager) handler).getCookieStore().removeAll();
+        }
+        activity.clearWebViewData();
+    }
+
+    @JavascriptInterface
+    public void restartApp() {
+        activity.restartApp();
+    }
+
+    @JavascriptInterface
     public String getSharedDir() {
         return activity.sharedDir().getAbsolutePath();
     }
