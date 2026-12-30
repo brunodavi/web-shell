@@ -9,6 +9,19 @@ import android.widget.Toast;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -23,6 +36,7 @@ public class JsBridge {
     private final AtomicInteger nextRequestCode = new AtomicInteger(1000);
 
     private final LocalServer server;
+    private final ExecutorService fetchPool = Executors.newCachedThreadPool();
 
     JsBridge(final MainActivity activity) {
         this.activity = activity;
@@ -53,6 +67,86 @@ public class JsBridge {
         } catch (JSONException e) {
             server.respond(id, new JSONObject());
         }
+    }
+
+    /**
+     * HTTP request from native code, for headers the page fetch
+     * cannot set (Referer, Origin, Cookie, User-Agent). Spec:
+     * { url, method?, headers?, body? }; resolves with
+     * { status, headers, body, url } where body is text.
+     */
+    @JavascriptInterface
+    public void fetch(final int id, final String specJson) {
+        fetchPool.execute(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    deliverOk(id, doFetch(new JSONObject(specJson)));
+                } catch (Exception e) {
+                    deliverError(id, "fetch failed: " + e.getMessage());
+                }
+            }
+        });
+    }
+
+    private JSONObject doFetch(JSONObject spec) throws Exception {
+        HttpURLConnection conn = (HttpURLConnection)
+                new URL(spec.getString("url")).openConnection();
+        conn.setConnectTimeout(15000);
+        conn.setReadTimeout(15000);
+        conn.setInstanceFollowRedirects(true);
+        String method = spec.optString("method", "GET");
+        conn.setRequestMethod(method);
+        JSONObject headers = spec.optJSONObject("headers");
+        if (headers != null) {
+            Iterator<String> keys = headers.keys();
+            while (keys.hasNext()) {
+                String key = keys.next();
+                conn.setRequestProperty(key, headers.optString(key));
+            }
+        }
+        if (spec.has("body") && !spec.isNull("body")) {
+            byte[] body = spec.getString("body")
+                    .getBytes(StandardCharsets.UTF_8);
+            conn.setDoOutput(true);
+            conn.setFixedLengthStreamingMode(body.length);
+            OutputStream out = conn.getOutputStream();
+            out.write(body);
+            out.close();
+        }
+        int status = conn.getResponseCode();
+        InputStream in = status >= 400
+                ? conn.getErrorStream() : conn.getInputStream();
+        String body = in == null ? "" : readText(in);
+        JSONObject result = new JSONObject();
+        result.put("status", status);
+        result.put("body", body);
+        result.put("url", conn.getURL().toString());
+        JSONObject outHeaders = new JSONObject();
+        for (Map.Entry<String, List<String>> entry
+                : conn.getHeaderFields().entrySet()) {
+            if (entry.getKey() != null && !entry.getValue().isEmpty()) {
+                outHeaders.put(entry.getKey().toLowerCase(),
+                        entry.getValue().get(0));
+            }
+        }
+        result.put("headers", outHeaders);
+        conn.disconnect();
+        return result;
+    }
+
+    private String readText(InputStream in) throws IOException {
+        ByteArrayOutputStream buffer = new ByteArrayOutputStream();
+        byte[] chunk = new byte[16384];
+        int read;
+        while ((read = in.read(chunk)) != -1) {
+            buffer.write(chunk, 0, read);
+            if (buffer.size() > 10 * 1024 * 1024) {
+                throw new IOException("response larger than 10 MB");
+            }
+        }
+        in.close();
+        return buffer.toString(StandardCharsets.UTF_8.name());
     }
 
     @JavascriptInterface
